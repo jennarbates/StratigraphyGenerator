@@ -542,12 +542,13 @@ def build_illustrator(
         info = layer_info.get(name) or {}
         material = str(info.get("inferredMaterial") or "").strip() or name
         description = str(info.get("description") or "").strip() or None
+        pattern = str(info.get("visualPattern") or "").strip() or None
         layers.append(
             {
                 "layerName": name,
                 "inferredMaterial": material,
                 "description": description,
-                "visualPattern": None,
+                "visualPattern": pattern,
                 "featuresInLayer": assigned[i] or None,
                 "topBoundary": bands[i][0],
                 "bottomBoundary": bands[i][1],

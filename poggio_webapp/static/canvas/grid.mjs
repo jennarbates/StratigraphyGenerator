@@ -230,20 +230,21 @@ export function serializePolygons(polygons, metadataByPolygonId, schemaType) {
 export function assembleFieldWallPolygonMetadata({
   locus,
   munsell,
-  note,
+  description,
 }) {
   return {
     locus: locus.trim(),
     munsell: munsell.trim(),
-    note: note.trim(),
+    description: description.trim(),
   };
 }
 
+// Older saved sessions stored the free-text field as `note`.
 export function fieldWallMetadataFormValues(metadata = {}) {
   return {
     locus: metadata.locus ?? "",
     munsell: metadata.munsell ?? "",
-    note: metadata.note ?? "",
+    description: metadata.description ?? metadata.note ?? "",
   };
 }
 
@@ -565,6 +566,13 @@ export function validateEditorStateForFinalize(editorState, schemaType) {
             ),
           };
         }
+      } else if (!hasRequiredText(metadata.layerName)) {
+        return {
+          canFinalize: false,
+          message: (
+            `Face "${face.name}" polygon ${polygon.id} needs a layer label.`
+          ),
+        };
       } else if (
         !hasRequiredText(metadata.material)
         && !hasRequiredText(metadata.inferredMaterial)

@@ -173,13 +173,18 @@ def _validate_polygons(
                         f'Face "{face_name}" polygon {polygon_id} '
                         "needs Munsell notation."
                     )
-            elif not (
-                _has_required_text(metadata.get("material"))
-                or _has_required_text(metadata.get("inferredMaterial"))
-            ):
-                raise PolygonMetadataError(
-                    f'Face "{face_name}" polygon {polygon_id} needs a material.'
-                )
+            else:
+                if not _has_required_text(metadata.get("layerName")):
+                    raise PolygonMetadataError(
+                        f'Face "{face_name}" polygon {polygon_id} needs a layer label.'
+                    )
+                if not (
+                    _has_required_text(metadata.get("material"))
+                    or _has_required_text(metadata.get("inferredMaterial"))
+                ):
+                    raise PolygonMetadataError(
+                        f'Face "{face_name}" polygon {polygon_id} needs a material.'
+                    )
 
 
 def _is_finite_number(value) -> bool:

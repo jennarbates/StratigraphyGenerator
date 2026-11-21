@@ -156,9 +156,9 @@ def _grid_registration():
 def _editor_state_envelope(schema_type="ArchaeologicalDiagram"):
     face_name = "wall" if schema_type == "FieldWallProfile" else "south"
     polygon_metadata = (
-        {"locus": "1", "munsell": "10YR 5/3", "note": "Brown soil"}
+        {"locus": "1", "munsell": "10YR 5/3", "description": "Brown soil"}
         if schema_type == "FieldWallProfile"
-        else {"material": "soil", "note": "Brown soil"}
+        else {"layerName": "Layer 1", "material": "soil", "description": "Brown soil"}
     )
     finalize_state = (
         _field_wall_state()
@@ -379,13 +379,31 @@ def test_finalize_archaeological_polygon_without_material_raises_error():
     job_id = editor.create_editor_session("ArchaeologicalDiagram")
     state = _editor_state_envelope()
     state["resumeState"]["faces"][0]["polygonMetadata"][1] = {
-        "note": "Unlabelled layer",
+        "layerName": "Layer 1",
+        "description": "Unlabelled layer",
     }
     editor.save_editor_state(job_id, state)
 
     with pytest.raises(
         editor.PolygonMetadataError,
         match=r'Face "south" polygon 1 needs a material',
+    ):
+        editor.finalize_editor_session(job_id)
+
+    assert not _output_path(job_id).exists()
+
+
+def test_finalize_archaeological_polygon_without_layer_label_raises_error():
+    job_id = editor.create_editor_session("ArchaeologicalDiagram")
+    state = _editor_state_envelope()
+    state["resumeState"]["faces"][0]["polygonMetadata"][1] = {
+        "material": "soil",
+    }
+    editor.save_editor_state(job_id, state)
+
+    with pytest.raises(
+        editor.PolygonMetadataError,
+        match=r'Face "south" polygon 1 needs a layer label',
     ):
         editor.finalize_editor_session(job_id)
 
@@ -601,7 +619,7 @@ const validState = {{
       ],
     }}],
     polygonMetadata: {{
-      1: {{ material: "soil" }},
+      1: {{ layerName: "Layer 1", material: "soil" }},
     }},
   }}],
 }};
@@ -652,6 +670,10 @@ assertBlocked(
 assertBlocked(
   (state) => {{ state.faces[0].polygons[0].stackOrder = 1; }},
   /stack order/,
+);
+assertBlocked(
+  (state) => {{ delete state.faces[0].polygonMetadata[1].layerName; }},
+  /layer label/,
 );
 
 const button = {{ disabled: true }};

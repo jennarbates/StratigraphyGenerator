@@ -4,6 +4,7 @@ import pytest
 
 import storage
 from app import app
+from pipeline.canonical import canonicalize
 from pipeline.manual_extraction import (
     Calibration,
     _converted_points,
@@ -164,6 +165,75 @@ def test_illustrator_top_boundary_contains_matching_source_pixels(calibration):
         [100.25, 210.5],
         [180.25, 210.5],
     ]
+
+
+def test_illustrator_layer_info_carries_visual_pattern(calibration):
+    payload = _illustrator_payload()
+    payload["layerInfo"] = {
+        "soil": {
+            "inferredMaterial": "clay fill",
+            "description": "compact clay",
+            "visualPattern": " stipple ",
+        }
+    }
+
+    data, _ = build_illustrator(payload, calibration, None)
+
+    layer = data["trenchProfiles"][0]["layers"][0]
+    assert layer["visualPattern"] == "stipple"
+    assert layer["inferredMaterial"] == "clay fill"
+    assert layer["description"] == "compact clay"
+
+
+def test_illustrator_layer_without_pattern_keeps_null(calibration):
+    data, _ = build_illustrator(_illustrator_payload(), calibration, None)
+
+    assert data["trenchProfiles"][0]["layers"][0]["visualPattern"] is None
+
+
+def test_fieldwall_output_canonicalizes_without_warnings(calibration):
+    payload = _fieldwall_payload()
+    payload["loci"] = [
+        {
+            "locusNumber": "1042",
+            "munsellRaw": "10YR 5/3",
+            "description": "brown silty soil",
+        }
+    ]
+
+    data, build_warnings = build_fieldwall(payload, calibration, None)
+    canonical, warnings = canonicalize(data)
+
+    assert build_warnings == []
+    assert warnings == []
+    layer = canonical["faces"][0]["layers"][0]
+    assert layer["surfaceId"] == "Locus 1042"
+    assert layer["munsell"]["raw"] == "10YR 5/3"
+    assert layer["description"] == "brown silty soil"
+    assert layer["topBoundary"] and layer["bottomBoundary"]
+
+
+def test_illustrator_output_canonicalizes_without_warnings(calibration):
+    payload = _illustrator_payload()
+    payload["layerInfo"] = {
+        "soil": {
+            "inferredMaterial": "clay fill",
+            "description": "compact clay",
+            "visualPattern": "stipple",
+        }
+    }
+
+    data, build_warnings = build_illustrator(payload, calibration, None)
+    canonical, warnings = canonicalize(data)
+
+    assert build_warnings == []
+    assert warnings == []
+    layer = canonical["faces"][0]["layers"][0]
+    assert layer["surfaceId"] == "soil"
+    assert layer["material"] == "clay fill"
+    assert layer["visualPattern"] == "stipple"
+    assert layer["description"] == "compact clay"
+    assert layer["topBoundary"] and layer["bottomBoundary"]
 
 
 def test_fieldwall_feature_preserves_source_pixel_order(calibration):

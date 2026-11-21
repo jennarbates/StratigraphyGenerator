@@ -190,6 +190,11 @@
       <h2 id="metadata-form-heading">Polygon metadata</h2>
       <input id="metadata-polygon-id" type="hidden">
 
+      <label id="layer-label-field">
+        Layer label
+        <input id="layer-label" type="text" placeholder="Locus 6" required>
+      </label>
+
       <label id="material-field">
         Material
         <select id="material" required>
@@ -206,6 +211,11 @@
         </select>
       </label>
 
+      <label id="visual-pattern-field">
+        Visual pattern <span>(optional)</span>
+        <input id="visual-pattern" type="text" placeholder="dots, hatching, stipple">
+      </label>
+
       <div id="fieldwall-fields" class="fieldwall-fields" hidden>
         <label>
           Locus number
@@ -218,8 +228,8 @@
       </div>
 
       <label>
-        Note <span>(optional)</span>
-        <textarea id="metadata-note" rows="3"></textarea>
+        Description <span>(optional)</span>
+        <textarea id="metadata-description" rows="3"></textarea>
       </label>
 
       <div class="metadata-form-actions">

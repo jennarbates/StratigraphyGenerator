@@ -54,12 +54,18 @@ const metadataDialog = document.querySelector("#metadata-dialog");
 const metadataForm = document.querySelector("#metadata-form");
 const metadataFormHeading = document.querySelector("#metadata-form-heading");
 const metadataPolygonId = document.querySelector("#metadata-polygon-id");
+const layerLabelField = document.querySelector("#layer-label-field");
+const layerLabelInput = document.querySelector("#layer-label");
 const materialField = document.querySelector("#material-field");
 const materialSelect = document.querySelector("#material");
+const visualPatternField = document.querySelector("#visual-pattern-field");
+const visualPatternInput = document.querySelector("#visual-pattern");
 const fieldWallFields = document.querySelector("#fieldwall-fields");
 const locusInput = document.querySelector("#locus");
 const munsellInput = document.querySelector("#munsell");
-const metadataNoteInput = document.querySelector("#metadata-note");
+const metadataDescriptionInput = document.querySelector(
+  "#metadata-description",
+);
 const cancelMetadataButton = document.querySelector("#cancel-metadata");
 const registrationForm = document.querySelector("#grid-registration-form");
 const registrationFace = document.querySelector("#grid-registration-face");
@@ -515,7 +521,9 @@ function metadataLabel(polygonId) {
     return `Locus ${metadata.locus} · ${metadata.munsell}`;
   }
 
-  return metadata.material;
+  return metadata.layerName
+    ? `${metadata.layerName} · ${metadata.material}`
+    : metadata.material;
 }
 
 function renderPolygonList() {
@@ -648,10 +656,12 @@ function openMetadataForm(polygonId) {
   metadataForm.reset();
   metadataPolygonId.value = polygonId;
   metadataFormHeading.textContent = `Polygon ${polygonId} metadata`;
+  layerLabelInput.value = metadata.layerName ?? "";
   materialSelect.value = metadata.material ?? "";
+  visualPatternInput.value = metadata.visualPattern ?? "";
   locusInput.value = fieldWallValues.locus;
   munsellInput.value = fieldWallValues.munsell;
-  metadataNoteInput.value = fieldWallValues.note;
+  metadataDescriptionInput.value = fieldWallValues.description;
   metadataDialog.showModal();
 }
 
@@ -1002,8 +1012,12 @@ function renderDocumentMetadataForm() {
 }
 
 function configureSchemaFields() {
+  layerLabelField.hidden = isFieldWall;
+  layerLabelInput.disabled = isFieldWall;
   materialField.hidden = isFieldWall;
   materialSelect.disabled = isFieldWall;
+  visualPatternField.hidden = isFieldWall;
+  visualPatternInput.disabled = isFieldWall;
   fieldWallFields.hidden = !isFieldWall;
   for (const input of fieldWallFields.querySelectorAll("input")) {
     input.disabled = !isFieldWall;
@@ -1168,7 +1182,7 @@ metadataForm.addEventListener("submit", (event) => {
     const metadata = assembleFieldWallPolygonMetadata({
       locus: locusInput.value,
       munsell: munsellInput.value,
-      note: metadataNoteInput.value,
+      description: metadataDescriptionInput.value,
     });
     polygonMetadata[polygonId] = metadata;
     const polygon = findPolygon(polygonId);
@@ -1178,8 +1192,10 @@ metadataForm.addEventListener("submit", (event) => {
     );
   } else {
     polygonMetadata[polygonId] = {
+      layerName: layerLabelInput.value.trim(),
       material: materialSelect.value,
-      note: metadataNoteInput.value.trim(),
+      visualPattern: visualPatternInput.value.trim() || null,
+      description: metadataDescriptionInput.value.trim(),
     };
   }
 

@@ -222,7 +222,7 @@ test("raw Munsell notation is trimmed and preserved exactly through assembly", (
   const metadata = assembleFieldWallPolygonMetadata({
     locus: " 1042 ",
     munsell: "  10YR 5/3  ",
-    note: " Compact ",
+    description: " Compact ",
   });
   const assembled = assembleFinalizeState(
     createFieldWallEditorState(metadata),
@@ -232,17 +232,18 @@ test("raw Munsell notation is trimmed and preserved exactly through assembly", (
   assert.deepEqual(metadata, {
     locus: "1042",
     munsell: "10YR 5/3",
-    note: "Compact",
+    description: "Compact",
   });
   assert.equal(assembled.loci[0].munsell.raw, "10YR 5/3");
   assert.equal(assembled.loci[0].munsell.colorName, null);
+  assert.equal(assembled.loci[0].description, "Compact");
 });
 
 test("textual Munsell hue values are accepted without validation", () => {
   const metadata = assembleFieldWallPolygonMetadata({
     locus: "1042",
     munsell: "10YR 5/3",
-    note: "",
+    description: "",
   });
 
   assert.equal(metadata.munsell, "10YR 5/3");
@@ -298,6 +299,16 @@ test("legacy metadata without Munsell restores to an empty field", () => {
     }).munsell,
     "",
   );
+});
+
+test("a legacy note restores into the description field", () => {
+  const formValues = fieldWallMetadataFormValues({
+    locus: "1042",
+    munsell: "10YR 5/3",
+    note: "Legacy record",
+  });
+
+  assert.equal(formValues.description, "Legacy record");
 });
 
 const chunkThreeArchaeologicalFixture = {
@@ -670,7 +681,7 @@ function createValidArchaeologicalFinalizeState() {
     activeFaceIndex: 0,
     faces: [createValidFinalizeFace(
       "South",
-      { material: "Soil", note: "Upper layer" },
+      { layerName: "Layer 1", material: "Soil", description: "Upper layer" },
     )],
   };
 }
@@ -793,12 +804,26 @@ test("finalization rejects a closed polygon without metadata", () => {
 
 test("finalization rejects an archaeological polygon without material", () => {
   const editorState = createValidArchaeologicalFinalizeState();
-  editorState.faces[0].polygonMetadata[3] = { note: "Unlabelled layer" };
+  editorState.faces[0].polygonMetadata[3] = {
+    layerName: "Layer 1",
+    description: "Unlabelled layer",
+  };
 
   assertCannotFinalize(
     editorState,
     "ArchaeologicalDiagram",
     /Face "South" polygon 3 needs a material/i,
+  );
+});
+
+test("finalization rejects an archaeological polygon without a layer label", () => {
+  const editorState = createValidArchaeologicalFinalizeState();
+  editorState.faces[0].polygonMetadata[3] = { material: "Soil" };
+
+  assertCannotFinalize(
+    editorState,
+    "ArchaeologicalDiagram",
+    /Face "South" polygon 3 needs a layer label/i,
   );
 });
 
@@ -1287,4 +1312,157 @@ with tempfile.TemporaryDirectory() as jobs_directory:
     result.stdout,
     /validated ArchaeologicalDiagram, source=manual_editor/,
   );
+});
+
+test("dialog metadata reaches the finalize layer with label, pattern, and description", () => {
+  const editorState = {
+    activeFaceIndex: 0,
+    faces: [{
+      name: "south",
+      gridRegistration: {},
+      polygons: [{
+        id: 1,
+        closed: true,
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 600, y: 0 },
+          { x: 600, y: 100 },
+          { x: 0, y: 100 },
+        ],
+      }],
+      polygonMetadata: {
+        1: {
+          layerName: "Locus 6",
+          material: "Clay",
+          visualPattern: "stipple",
+          description: "Compact clay",
+        },
+      },
+    }],
+  };
+
+  const assembled = assembleFinalizeState(editorState, "ArchaeologicalDiagram");
+  const layer = assembled.trenchProfiles[0].layers[0];
+
+  assert.equal(layer.layerName, "Locus 6");
+  assert.equal(layer.inferredMaterial, "Clay");
+  assert.equal(layer.visualPattern, "stipple");
+  assert.equal(layer.description, "Compact clay");
+});
+
+function canonicalizeFinalizeState(finalizeState) {
+  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+  const virtualEnvironmentPython = join(repoRoot, ".venv", "bin", "python");
+  const python = existsSync(virtualEnvironmentPython)
+    ? virtualEnvironmentPython
+    : "python3";
+  const script = `
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.cwd() / "poggio_webapp"))
+from pipeline.canonical import canonicalize
+
+canonical, warnings = canonicalize(json.load(sys.stdin))
+print(json.dumps({"canonical": canonical, "warnings": warnings}))
+`;
+  const result = spawnSync(python, ["-c", script], {
+    cwd: repoRoot,
+    input: JSON.stringify(finalizeState),
+    encoding: "utf8",
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+function createTwoLocusFieldWallState(metadataByPolygonId) {
+  return {
+    activeFaceIndex: 0,
+    faces: [{
+      name: "Southern wall",
+      gridRegistration: {},
+      polygons: [
+        {
+          id: 1,
+          closed: true,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 600, y: 0 },
+            { x: 600, y: 100 },
+            { x: 0, y: 100 },
+          ],
+        },
+        {
+          id: 2,
+          closed: true,
+          vertices: [
+            { x: 0, y: 100 },
+            { x: 600, y: 100 },
+            { x: 600, y: 200 },
+            { x: 0, y: 200 },
+          ],
+        },
+      ],
+      polygonMetadata: metadataByPolygonId,
+      nextPolygonId: 3,
+      currentPolygonId: null,
+      selectedVertex: null,
+    }],
+  };
+}
+
+test("the dialog-shaped field-wall output canonicalizes with derived tops", () => {
+  // E3: the dialog stores no boundaries, so serialized tops are null and the
+  // canonicalizer materializes them from the polygon above, saying so.
+  const finalizeState = assembleFinalizeState(
+    createTwoLocusFieldWallState({
+      1: { locus: "1", munsell: "10YR 5/3", description: "Ploughsoil" },
+      2: { locus: "2", munsell: "7.5YR 4/4", description: "Compact fill" },
+    }),
+    "FieldWallProfile",
+  );
+  const { canonical, warnings } = canonicalizeFinalizeState(finalizeState);
+  const layers = canonical.faces[0].layers;
+
+  assert.deepEqual(layers[0].topBoundary, []);
+  assert.equal(layers[1].topBoundaryDerived, true);
+  assert.deepEqual(layers[1].topBoundary, layers[0].bottomBoundary);
+  assert.deepEqual(warnings, [
+    "Locus 1 has no top boundary and nothing above it to derive one from",
+    "Locus 2 has no top boundary of its own; derived it from the bottom of Locus 1",
+  ]);
+  assert.equal(layers[0].surfaceId, "Locus 1");
+  assert.equal(layers[0].munsell.raw, "10YR 5/3");
+  assert.equal(layers[0].description, "Ploughsoil");
+});
+
+test("a boundary-complete serialized shape canonicalizes without warnings", () => {
+  const sharedBoundary = [{ x: 0, y: 100 }, { x: 600, y: 100 }];
+  const finalizeState = assembleFinalizeState(
+    createTwoLocusFieldWallState({
+      1: {
+        locus: "1",
+        munsell: "10YR 5/3",
+        description: "Ploughsoil",
+        topBoundary: [{ x: 0, y: 0 }, { x: 600, y: 0 }],
+        bottomBoundary: sharedBoundary,
+      },
+      2: {
+        locus: "2",
+        munsell: "7.5YR 4/4",
+        description: "Compact fill",
+        topBoundary: sharedBoundary,
+        bottomBoundary: [{ x: 0, y: 200 }, { x: 600, y: 200 }],
+      },
+    }),
+    "FieldWallProfile",
+  );
+  const { canonical, warnings } = canonicalizeFinalizeState(finalizeState);
+  const layers = canonical.faces[0].layers;
+
+  assert.deepEqual(warnings, []);
+  assert.equal(layers[1].topBoundaryDerived, false);
+  assert.deepEqual(layers[1].topBoundary, layers[0].bottomBoundary);
 });
