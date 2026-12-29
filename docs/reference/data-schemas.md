@@ -9,6 +9,7 @@ source_files:
   - poggio_webapp/pipeline/assign_markers.py
   - poggio_webapp/backend/routes/manual.py
   - poggio_webapp/pipeline/manual_extraction.py
+  - poggio_webapp/pipeline/canonical.py
   - poggio_webapp/pipeline/harris_matrix.py
 verified_against: ae2fc1d
 ---
@@ -283,6 +284,33 @@ deliberately absent).
 | `loci` | list[Locus] | optional | Loci with Munsell readings |
 | `marginalia` | list[str] | optional | Handwritten notes |
 | `assignments` | list[MarkerAssignment] | required | One entry per detected marker |
+
+---
+
+## Canonical section document
+
+`poggio_webapp/pipeline/canonical.py` maps both capture schemas onto one shape,
+so that later steps do not need to know which medium recorded a section.
+`canonicalize(doc)` returns the document and a list of warnings. It never writes
+to disk.
+
+| Key | Contents |
+|-----|----------|
+| `canonicalVersion` | `1` |
+| `sourceSchema` | `FieldWallProfile` or `ArchaeologicalDiagram` |
+| `source` | Copied from the capture document, default `"extraction"` |
+| `document` | Sheet-level details: trench label, recorders, date, scale, legend and notes |
+| `faces` | One entry per wall face, each with `face`, `gridRefs` and `layers` |
+| `finds` | Copied through unchanged |
+
+Each layer has a `surfaceId`, which identifies its surface in the model. A field
+sheet uses `Locus <number>`; an illustrator sheet uses the layer name, or the
+inferred material when there is no name. A layer with neither is named by its
+position, with a warning. A Munsell reading is never used as the name.
+
+Boundary points use `xMeters` and `depthMeters`. When a layer has no top
+boundary, the bottom of the layer above is used, and the other way round.
+`topBoundaryDerived` and `bottomBoundaryDerived` mark those cases.
 
 ---
 
